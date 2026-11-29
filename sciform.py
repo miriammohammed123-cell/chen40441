@@ -5,9 +5,10 @@ import matplotlib.pyplot as plt
 import warnings
 from scipy.optimize import curve_fit
 from scipy.integrate import solve_ivp
+import time
 
 c0 = 8         # initial concentration [g/kg]
-T = 15           # temperature [°C]
+T = 15        # temperature [°C]
 
 L_mean = 100.0        # seed average length [μm]
 sigma_L = 10.0        # seed length std dev [μm]
@@ -17,7 +18,7 @@ rho_c = 1.11e-12      # crystal density [g/μm^3]
 kv = np.pi / 4        # shape factor [-] (cylinder)
 
 L_max = 500.0         # max length [μm]
-dL = 1.0              # bin length [μm]
+dL = 1              # bin length [μm]
 t_max = 86400         # simulation time [s]
 
 
@@ -293,3 +294,172 @@ plt.legend()
 plt.tight_layout()
 plt.savefig(here / "moments_check.png", dpi=200)
 print("saved moments_check.png")
+# ================= Bin-length study: PBE vs method of moments =================
+def run_pbe(dL_i):
+    """Solve the PBE with bin length dL_i. Returns grid, moments, c and final f."""
+    L_i = np.arange(dL_i / 2, L_max, dL_i)
+    N = len(L_i)
+
+    pdf_i = np.exp(-(L_i - L_mean)**2 / (2 * sigma_L**2)) / (sigma_L * np.sqrt(2 * np.pi))
+    n0_i = pdf_i * m_seed / (rho_c * kv * np.sum(pdf_i * L_i**3 * dL_i))   # seeds scaled to 1 g
+
+    def rhs_i(t, y):
+        f = y[:N]
+        c = y[N]
+        G, J = kinetics(c)
+
+        dfdt = np.zeros(N)
+        dfdt[0] = (J - G * f[0]) / dL_i                   # nucleation enters bin 1
+        dfdt[1:] = G * (f[:-1] - f[1:]) / dL_i            # growth between bins
+        dcdt = -rho_c * kv * np.sum(L_i**3 * dfdt) * dL_i / m_solvent
+        return np.append(dfdt, dcdt)
+
+    y0_i = np.append(n0_i, c0)
+    sol_i = solve_ivp(rhs_i, [0, t_max], y0_i, method="LSODA",
+                      t_eval=t_out, rtol=1e-6, atol=1e-8)
+
+    mom_i = np.zeros((4, len(t_out)))
+    for j in range(4):
+        mom_i[j] = (L_i**j) @ sol_i.y[:N] * dL_i          # sum over bins at every time
+    return L_i, mom_i, sol_i.y[N], sol_i.y[:N, -1]
+
+
+bin_lengths = [1.0, 5.0, 10.0, 20.0, 50.0]                # [μm], edit this list to change the study
+results = {}
+for dL_i in bin_lengths:
+    start = time.time()
+    results[dL_i] = run_pbe(dL_i)
+    print(f"dL = {dL_i:5.2f} μm   bins = {len(results[dL_i][0]):5d}   time = {time.time() - start:.1f} s")
+
+# error of each bin length against the method of moments at the final time
+print("\nbin length [μm]   error in m1 [%]   error in m2 [%]   error in c [%]")
+err_m1 = []
+for dL_i in bin_lengths:
+    mom_i = results[dL_i][1]
+    c_i = results[dL_i][2]
+    e1 = 100 * (mom_i[1, -1] - sol_mom.y[1, -1]) / sol_mom.y[1, -1]
+    e2 = 100 * (mom_i[2, -1] - sol_mom.y[2, -1]) / sol_mom.y[2, -1]
+    ec = 100 * (c_i[-1] - sol_mom.y[4, -1]) / sol_mom.y[4, -1]
+    err_m1.append(abs(e1))
+    print(f"{dL_i:12.2f}      {e1:12.4f}      {e2:12.4f}      {ec:12.5f}")
+
+# ================= One plot: liquid and solid phases, PBE and MoM =================
+from matplotlib.lines import Line2D
+
+fig_size = (9, 6.5)          # brief maximum is (7, 5): change to (7, 5) for the submitted figure
+
+fig, ax1 = plt.subplots(figsize=fig_size)
+ax2 = ax1.twinx()                                          # second y-axis for the solid phase
+
+n_bins = len(bin_lengths)
+liquid_cols = plt.cm.Blues(np.linspace(0.35, 0.95, n_bins))     # light = coarse bins, dark = fine bins
+solid_cols = plt.cm.Reds(np.linspace(0.35, 0.95, n_bins))
+widths = np.linspace(2.2, 0.8, n_bins)                          # coarse = thicker, fine = thinner
+marker_colour = "#00e000"                                       # bright green dots
+marker_idx = [80, 170, 260, 350, 440]                           # 5 output times that get a dot (MoM only)
+
+for k_bin in range(n_bins):                                      # coarse first, so fine bins sit on top
+    dL_i = bin_lengths[k_bin]
+    mom_i = results[dL_i][1]
+    mean_L = mom_i[1] / mom_i[0]
+    ax1.plot(t_out, results[dL_i][2], "-", color=liquid_cols[k_bin], lw=widths[k_bin])
+    ax2.plot(t_out, mean_L, "-", color=solid_cols[k_bin], lw=widths[k_bin])
+
+mean_L_mom = sol_mom.y[1] / sol_mom.y[0]
+ax1.plot(t_out, sol_mom.y[4], "k--", lw=1.0, zorder=5,
+         marker="o", markersize=7, markerfacecolor=marker_colour, markeredgecolor="k", markeredgewidth=0.7,
+         markevery=marker_idx)                                  # method of moments, liquid, with 5 dots
+ax2.plot(t_out, mean_L_mom, "k--", lw=1.0)                      # method of moments, solid
+
+ax1.axhline(c_star, color="grey", lw=0.8, ls=":")
+ax1.set_xscale("log")
+ax1.set_xlabel("Time [s]", fontsize=11)
+ax1.set_ylabel("Concentration, c [g/kg]   (liquid phase)", fontsize=11, color=liquid_cols[-1])
+ax2.set_ylabel("Mean crystal length, m1/m0 [μm]   (solid phase)", fontsize=11, color=solid_cols[-1])
+ax1.tick_params(axis="y", colors=liquid_cols[-1], labelsize=10)
+ax2.tick_params(axis="y", colors=solid_cols[-1], labelsize=10)
+ax1.tick_params(axis="x", labelsize=10)
+
+handles = []
+for k_bin in range(n_bins):
+    handles.append(Line2D([0], [0], color=liquid_cols[k_bin], lw=widths[k_bin],
+                          label=f"Liquid, PBE bin = {bin_lengths[k_bin]} μm"))
+for k_bin in range(n_bins):
+    handles.append(Line2D([0], [0], color=solid_cols[k_bin], lw=widths[k_bin],
+                          label=f"Solid, PBE bin = {bin_lengths[k_bin]} μm"))
+handles.append(Line2D([0], [0], color="k", ls="--", lw=1.0, marker="o", markersize=7, markerfacecolor=marker_colour,
+                      markeredgecolor="k", markeredgewidth=0.7, label="Method of moments"))
+ax1.legend(handles=handles, fontsize=8, loc="center left", ncol=1)
+
+plt.tight_layout()
+plt.savefig(here / "mom_vs_pbe.png", dpi=200)
+print("saved mom_vs_pbe.png")
+# ================= Temperature study (method of moments) =================
+# c* depends on T, so S = c / c*(T) changes with T. The kinetics G(S) and J(S) are the same fitted functions.
+def run_mom_T(T_i, t_points):
+    """Method of moments at temperature T_i. Returns z at the times in t_points."""
+    c_star_i = a * np.exp(b * T_i)
+
+    def kinetics_i(c):
+        S_i = c / c_star_i
+        if S_i > 1:
+            G = float(growth_function(S_i, *fit_var_G))
+            J = A * np.exp(-B / np.log(S_i)**2) * m_solvent
+        else:
+            G = 0.0
+            J = 0.0
+        return G, J
+
+    def moments_rhs_i(t, z):
+        G, J = kinetics_i(z[4])
+        dzdt = np.zeros(5)
+        dzdt[0] = J
+        for j in range(1, 4):
+            dzdt[j] = j * G * z[j-1]
+        dzdt[4] = -rho_c * kv * dzdt[3] / m_solvent
+        return dzdt
+
+    sol_i = solve_ivp(moments_rhs_i, [0, max(t_points)], z0, method="LSODA",
+                      t_eval=t_points, rtol=1e-8, atol=1e-10)
+    return sol_i.y
+
+
+T_values = np.arange(0.0, 25.0, 1.0)                       # [°C]
+t_points = [10, 60, 600, 3600, 10800, 36000, 86400]        # [s]: 10 s, 1 min, 10 min, 1 h, 3 h, 10 h, 24 h
+t_labels = ["10 s", "1 min", "10 min", "1 h", "3 h", "10 h", "24 h"]
+
+L_T = np.zeros((len(t_points), len(T_values)))             # mean crystal length at each time and temperature
+table = []
+for k_T in range(len(T_values)):
+    z_T = run_mom_T(T_values[k_T], t_points)
+    for k_t in range(len(t_points)):
+        L_T[k_t, k_T] = z_T[1, k_t] / z_T[0, k_t]          # mean length = m1 / m0
+    mass_T = rho_c * kv * z_T[3, -1]                       # crystal mass at 24 h [g]
+    table.append((T_values[k_T], c0 / (a * np.exp(b * T_values[k_T])), z_T[4, -1], mass_T,
+                  z_T[1, -1] / z_T[0, -1], z_T[0, -1] / z0[0]))
+
+# warn if the kinetics are being extrapolated beyond the supplied data
+S0_max = c0 / (a * np.exp(b * T_values.min()))
+if S0_max > S.max():
+    print(f"WARNING: S0 reaches {S0_max:.2f} at {T_values.min():.0f} °C but the kinetic data only go up to S = {S.max():.2f}")
+
+print("\nT [°C]   S0     c at 24 h [g/kg]   crystal mass [g]   mean length [μm]   crystals / seeds")
+for row in table:
+    print(f"{row[0]:5.0f}   {row[1]:5.2f}   {row[2]:12.3f}   {row[3]:16.3f}   {row[4]:14.1f}   {row[5]:12.2f}")
+
+# ---------- plot: mean crystal length vs temperature, one curve per time ----------
+fig, ax = plt.subplots(figsize=(9, 6.5))                   # brief maximum is (7, 5) for the submitted figure
+cols = plt.cm.Reds(np.linspace(0.3, 0.95, len(t_points)))   # light = early, dark = late
+
+for k_t in range(len(t_points)):
+    ax.plot(T_values, L_T[k_t], "-", color=cols[k_t], lw=1.6, label=f"t = {t_labels[k_t]}")
+
+ax.axhline(L_mean, color="grey", lw=0.8, ls=":", label="Seed mean length")
+ax.set_xlabel("Temperature [°C]", fontsize=11)
+ax.set_ylabel("Mean crystal length, m1/m0 [μm]", fontsize=11)
+ax.legend(fontsize=8, loc="upper right")
+ax.grid(alpha=0.3)
+
+plt.tight_layout()
+plt.savefig(here / "temperature_study.png", dpi=200)
+print("saved temperature_study.png")
