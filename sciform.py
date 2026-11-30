@@ -511,3 +511,58 @@ else:
     # linear interpolation between the point before and after for a more exact time
     t99 = np.interp(target, yield_t[k-1:k+1], t_out[k-1:k+1])
     print(f"Yield first reaches {target*100:.0f} % at t = {t99:.0f} s = {t99/60:.1f} min = {t99/3600:.2f} h")
+# ================= ONE FIGURE: (a) MoM vs PBE, (b) PSD at different times =================
+from matplotlib.lines import Line2D
+
+fig, (axA, axB) = plt.subplots(1, 2, figsize=(7, 5))        # brief maximum is 7 x 5 in
+axA2 = axA.twinx()                                          # second y-axis (solid phase) for panel (a)
+
+
+# ================= ONE FIGURE: (a) MoM vs PBE, (b) PSD at different times =================
+from matplotlib.lines import Line2D
+
+fig, (axA, axB) = plt.subplots(1, 2, figsize=(7, 10/3))     # 1/3 shorter than the 7 x 5 in maximum
+axA2 = axA.twinx()
+n = len(bin_lengths)
+blue, red = plt.cm.Blues(np.linspace(0.35, 0.95, n)), plt.cm.Reds(np.linspace(0.35, 0.95, n))
+lw = np.linspace(1.8, 0.7, n)
+dot = dict(marker="o", markersize=5, markerfacecolor="#00e000", markeredgecolor="k",
+           markeredgewidth=0.6, markevery=[80, 170, 260, 350, 440])
+
+# (a) PBE (ombre = bin length) vs method of moments
+for k, dL_i in enumerate(bin_lengths):
+    m = results[dL_i][1]
+    axA.plot(t_out, results[dL_i][2], color=blue[k], lw=lw[k])
+    axA2.plot(t_out, m[1] / m[0], color=red[k], lw=lw[k])
+axA.plot(t_out, sol_mom.y[4], "k--", lw=0.9, zorder=5, **dot)
+axA2.plot(t_out, sol_mom.y[1] / sol_mom.y[0], "k--", lw=0.9)
+axA.axhline(c_star, color="grey", lw=0.7, ls=":")
+axA.set(xscale="log", title="(a) PBE vs method of moments")
+axA.set_xlabel("Time [s]", fontsize=8)
+axA.set_ylabel("Concentration [g/kg]", fontsize=8, color=blue[-1])
+axA2.set_ylabel("Mean length, m1/m0 [μm]", fontsize=8, color=red[-1])
+axA.tick_params(axis="y", colors=blue[-1]); axA2.tick_params(axis="y", colors=red[-1])
+b = f"{bin_lengths[0]:g}→{bin_lengths[-1]:g} μm bins"
+axA.legend([Line2D([0], [0], color=blue[0], lw=1.5), Line2D([0], [0], color=red[0], lw=1.5),
+            Line2D([0], [0], color="k", ls="--", lw=0.9, **{k: v for k, v in dot.items() if k != "markevery"})],
+           [f"Liquid, PBE {b}", f"Solid, PBE {b}", "Method of moments"],
+           fontsize=4.5, loc="center right", handlelength=1.6, borderpad=0.4, labelspacing=0.3)
+
+# (b) size distribution at different times
+t_show = [10, 60, 300, 600, 1800, 3600, 86400]
+t_lab = ["10 s", "1 min", "5 min", "10 min", "30 min", "1 h", "24 h"]
+cols = plt.cm.Blues(np.linspace(0.3, 0.95, len(t_show)))
+axB.plot(L, n0, "k--", lw=0.9, label="Seed (t = 0)")
+for k, ts in enumerate(t_show):
+    axB.plot(L, sol.y[:N_bin, np.argmin(np.abs(t_out - ts))], color=cols[k], lw=1.2, label=f"t = {t_lab[k]}")
+axB.set(xlim=(0, 300), title="(b) Size distribution vs time")
+axB.set_xlabel("Crystal length, L [μm]", fontsize=8)
+axB.set_ylabel("Number density, f(L,t) [# / μm]", fontsize=8)
+axB.legend(fontsize=4.5, loc="upper right", handlelength=1.6, borderpad=0.4, labelspacing=0.3)
+axB.grid(alpha=0.3)
+
+for ax in (axA, axA2, axB):
+    ax.tick_params(labelsize=7)
+    ax.title.set_fontsize(8)
+plt.tight_layout()
+plt.savefig(here / "combined_figure.png", dpi=300)
