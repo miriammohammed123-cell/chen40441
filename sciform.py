@@ -19,7 +19,7 @@ kv = np.pi / 4        # shape factor [-] (cylinder)
 
 L_max = 500.0         # max length [μm]
 dL = 1              # bin length [μm]
-t_max = 86400         # simulation time [s]
+t_max = 3600/2         # simulation time [s]
 
 
 # Solubility: c* = a * exp(b*T)
@@ -463,3 +463,49 @@ ax.grid(alpha=0.3)
 plt.tight_layout()
 plt.savefig(here / "temperature_study.png", dpi=200)
 print("saved temperature_study.png")
+
+# ================= PSD at different times (PBE) =================
+t_show = [10, 60, 300, 600, 1800, 3600, 86400]             # [s]
+t_lab  = ["10 s", "1 min", "5 min", "10 min", "30 min", "1 h", "24 h"]
+
+fig, ax = plt.subplots(figsize=(9, 6.5))                   # brief maximum is (7, 5) for the submitted figure
+cols = plt.cm.Blues(np.linspace(0.3, 0.95, len(t_show)))   # light = early, dark = late
+
+ax.plot(L, n0, "k--", lw=1.0, label="Seed (t = 0)")
+for k in range(len(t_show)):
+    idx = np.argmin(np.abs(t_out - t_show[k]))             # nearest saved time point
+    ax.plot(L, sol.y[:N_bin, idx], "-", color=cols[k], lw=1.6, label=f"t = {t_lab[k]}")
+
+ax.set_xlabel("Crystal length, L [μm]", fontsize=11)
+ax.set_ylabel("Number density, f(L,t) [# / μm]", fontsize=11)
+ax.set_xlim(0, 300)                                        # change if your crystals grow past this
+ax.legend(fontsize=8, loc="upper right")
+ax.grid(alpha=0.3)
+plt.tight_layout()
+plt.savefig(here / "psd_times.png", dpi=200)
+print("saved psd_times.png")
+
+
+
+
+# ================= Yield at selected time =================
+t_sel = t_max                                    # [s]
+c_sel = np.interp(t_sel, t_out, sol.y[N_bin])       # concentration at 30 min [g/kg]
+yield_sel = (c0 - c_sel) / (c0 - c_star)
+print(f"Yield at {t_sel} sec = {yield_sel*100:.2f} %  (c = {c_sel:.3f} g/kg)")
+
+
+
+
+# ================= Time to reach selected % yield =================
+c_t = sol.y[N_bin]                                  # solute concentration vs time [g/kg]
+yield_t = (c0 - c_t) / (c0 - c_star)                # fraction of the crystallisable solute that has crystallised
+
+target = 0.98
+if yield_t.max() < target:
+    print(f"Yield never reaches {target*100:.0f} % (max = {yield_t.max()*100:.2f} % at 24 h)")
+else:
+    k = np.argmax(yield_t >= target)                # first saved point at or above 99 %
+    # linear interpolation between the point before and after for a more exact time
+    t99 = np.interp(target, yield_t[k-1:k+1], t_out[k-1:k+1])
+    print(f"Yield first reaches {target*100:.0f} % at t = {t99:.0f} s = {t99/60:.1f} min = {t99/3600:.2f} h")
