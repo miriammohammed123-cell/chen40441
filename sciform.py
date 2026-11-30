@@ -324,7 +324,7 @@ def run_pbe(dL_i):
     return L_i, mom_i, sol_i.y[N], sol_i.y[:N, -1]
 
 
-bin_lengths = [1.0, 5.0, 10.0, 20.0, 50.0]                # [μm], edit this list to change the study
+bin_lengths = [0.1, 1.0, 10.0,50.0]                # [μm], edit this list to change the study
 results = {}
 for dL_i in bin_lengths:
     start = time.time()
@@ -463,6 +463,8 @@ ax.grid(alpha=0.3)
 plt.tight_layout()
 plt.savefig(here / "temperature_study.png", dpi=200)
 print("saved temperature_study.png")
+
+
 
 # ================= PSD at different times (PBE) =================
 t_show = [10, 60, 300, 600, 1800, 3600, 86400]             # [s]
