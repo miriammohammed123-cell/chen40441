@@ -10,7 +10,7 @@ import warnings
 #import data
 data_path = Path(__file__).parent.parent / "SoF-Coursework-26-27-KineticData.csv"
 df = pd.read_csv(data_path)
-df.columns = ["S", "G", "Nuc_Rate"]
+df.columns = ["S", "G", "Nuc_rate"]
 
 # Initial/Operating conditions
 c0 = 8.0                # initial concentration [g/kg]
@@ -28,20 +28,21 @@ kv = np.pi / 4          # volume shape factor, cylinder [-]
 # Numerical parameters (spatial discretisation)
 L_max = 500.0           # maximum length [µm]
 dL = 1.0                # bin length [µm]
-t_max = 86400.0         # simulation time [s] (= 24 h)
+t_max = 3600/2
+#t_max = 86400.0         # simulation time [s] (= 24 h)
 
 # Solubility: c* = a * exp(b*T)
 a = 3.37                # [g/kg]
 b = 0.0359              # [1/°C]
 
 
-#Fitting function of G to S
 S = df["S"].to_numpy()   # supersaturation [-]
 G = df["G"].to_numpy()   # growth rate [µm/s]
+J = df["Nuc_rate"].to_numpy()   # nucleation rate [#/(s·kg)]
 
-#print (S)
-#print (G)
 
+#=========================Growth Rate (Elias)==============================
+print("=====Growth rate======")
 #Defining piece wize groth function
 def growth_function(S, k1, k2, k3, S_switch):
     """Piecewise growth rate function
@@ -61,7 +62,6 @@ def growth_function(S, k1, k2, k3, S_switch):
     return np.where(S<1, 0, np.where(S<S_switch, S_part_1, S_part_2))
 
 
-
 #fitting Piece wize growth function parameters
 fit_var_G, covar_G = curve_fit(
     growth_function, S, G,
@@ -71,6 +71,7 @@ fit_var_G, covar_G = curve_fit(
 
 k1, k2, k3, S_switch = fit_var_G
 k4 = k1 * (S_switch - 1)**k2 - k3 * S_switch
+
 print(f"k1 = {k1:.2f}, k2 = {k2:.2f}, k3 = {k3:.2f}, k4 = {k4:.2f}, S_switch = {S_switch:.3f}")
 print(f"for 1 < S < {S_switch:.3f} use: {k1:.2f}*(S-1)^{k2:.2f}, for S > {S_switch:.3f} use: {k3:.2f}*S + {k4:.2f}")
 
@@ -80,4 +81,140 @@ G_pred = growth_function(S, *fit_var_G)          # predicted G at each S
 SS_res = np.sum((G - G_pred)**2)                 # unexplained error
 SS_tot = np.sum((G - np.mean(G))**2)             # total variation in data
 R2 = 1 - SS_res / SS_tot
-print(f"R² = {R2:.5f}")
+print(f"R² of growth_fuction= {R2:.5f}")
+
+
+
+
+#===================Nucleation fucntion  (miriam)=========================
+x = []   # 1 / ln(S)^2
+y = []   # ln(B)
+
+for i in range(len(df)):
+    if J[i]>0 and S[i]>1:
+        x.append(1/(np.log(S[i])**2))
+        y.append(np.log(J[i]))
+
+x=np.array(x)
+y=np.array(y)
+slope,intercept=np.polyfit(x,y,1)
+r=np.corrcoef(x,y)[0,1]
+A=np.exp(intercept)
+B=-slope
+print("======Nucleation rate=======")
+print(f"A = {A:.4e}")
+print(f"B = {B:.4f}")
+print(f" r^2 of Nuc_rate= {r**2:.6f}")
+
+
+
+
+
+#===================== METASTABLE ZONE =====================
+"""
+Key assumptions:
+Assuming process runs at S_initial for t_batch. Over estimation of nucliation
+Assuming that Nuc_rate constants (A, B) are independent of temperature
+"""
+
+# ---- Functions ----
+
+M_solv = 1.0            # solvent mass basis [kg]
+t_batch = t_max         # batch time [s]
+
+
+def solubility(T):
+    """Solubility curve, c* [g/kg], at temperature T [°C]"""
+    return a * np.exp(b * T)
+
+def S_limit(N_crit, A, B, M=M_solv, t=t_batch):
+    """Metastable limit S [-] at which N_crit nuclei form per batch.
+       Assumes S stays at S0 for the whole batch (conservative)."""
+    J_crit = N_crit / (M * t)                         # [#/s/kg]
+    return np.exp(np.sqrt(B / np.log(A / J_crit)))
+
+
+
+# ---- Inputs ----
+
+# Step 1–2: seed distribution and number of seed crystals
+L_edges = np.arange(0, L_max + dL, dL)                  # bucket edges [µm]
+L = 0.5 * (L_edges[:-1] + L_edges[1:])                  # bucket centres [µm]
+N_bins = len(L)                                         # number of buckets [-]
+
+shape = np.exp(-0.5 * ((L - L_mean) / sigma1)**2)       # bell shape, relative [-]
+mass_of_shape = rho_c * kv * np.sum(shape * L**3 * dL)  # mass of unscaled shape [g]
+n_seed = shape * m0 / mass_of_shape                     # seed number density [#/(µm·kg)]
+
+seed_mass = rho_c * kv * np.sum(n_seed * L**3 * dL)     # check: should be m0 [g]
+N_seeds = np.sum(n_seed * dL)                           # number of seeds [#]
+
+print(f"Seed mass check   = {seed_mass:.4f} g")
+print(f"Number of seeds   = {N_seeds:.3e}")
+
+
+
+# Step 3: thresholds as % of seed number
+seed_pct = np.array([0.01, 0.1, 1, 10, 100])          # [% of seeds]
+N_crit = seed_pct / 100 * N_seeds                     # [# nuclei per batch]
+N_labels = [f"{p:g}% of seeds" for p in seed_pct]
+
+# Steps 4–5: threshold -> metastable limit
+S_lim = S_limit(N_crit, A, B, M_solv, t_batch)        # [-]
+J_crit = N_crit / (M_solv * t_batch)                  # [#/s/kg] (for printing only)
+
+print(f"\n{'Threshold':16s} {'N_crit':>10s} {'J_crit [#/s/kg]':>16s} {'S_limit':>8s}")
+for lab, N, J, Sl in zip(N_labels, N_crit, J_crit, S_lim):
+    print(f"{lab:16s} {N:10.2e} {J:16.2e} {Sl:8.3f}")
+
+# Step 6: sensitivity
+print(f"\nS_limit range: {S_lim.min():.3f} – {S_lim.max():.3f} "
+      f"(over {np.log10(N_crit.max()/N_crit.min()):.0f} orders of magnitude in N_crit)")
+
+# Strict kinetic reference: 1 nucleus per batch (for comparison only)
+S_lim_1 = S_limit(1, A, B, M_solv, t_batch)
+print(f"Strict reference (1 nucleus per batch): S_limit = {S_lim_1:.3f}")
+
+# Step 9: reference case
+c_star_ref = solubility(T)               # solubility at reference T [g/kg]
+S0_ref = c0 / c_star_ref                 # reference starting supersaturation [-]
+print(f"\nReference: c* = {c_star_ref:.2f} g/kg, S0 = {S0_ref:.3f}")
+print("Reference start is inside the MSZ" if S0_ref < S_lim.min()
+      else "WARNING: reference start is outside the strictest MSZ limit")
+
+
+
+
+
+
+# MSZ plot: solubility diagram
+T_range = np.linspace(0, 40, 200)                                # [°C]
+c_star = solubility(T_range)                                     # [g/kg]
+
+fig, ax = plt.subplots(figsize=(6.5, 4.5))
+
+ax.plot(T_range, c_star, "k-", lw=2, label="Solubility (S = 1)")
+ax.fill_between(T_range, S_lim.min() * c_star, S_lim.max() * c_star,
+                color="tab:orange", alpha=0.25,
+                label=f"MSZ limit band, 0.01–100% of seeds (S = {S_lim.min():.2f}–{S_lim.max():.2f})")
+ax.plot(T_range, S_lim[2] * c_star, "--", color="tab:orange",
+        label=f"Limit for 1% of seeds (S = {S_lim[2]:.2f})")
+ax.plot(T_range, S_lim_1 * c_star, ":", color="grey",
+        label=f"Strict limit, 1 nucleus (S = {S_lim_1:.2f})")
+
+# Reference start and batch path (constant T, c falls to c*)
+ax.plot(T, c0, "ro", label="Reference start")
+ax.annotate("", xy=(T, c_star_ref), xytext=(T, c0),
+            arrowprops=dict(arrowstyle="->", color="r", lw=1.5))
+
+# Region labels
+ax.text(32, 0.8 * solubility(32), "Undersaturated", fontsize=8, ha="center")
+ax.text(5, 1.35 * solubility(5), "Metastable", fontsize=8, ha="center")
+ax.text(8, 2.6 * solubility(8), "Labile", fontsize=8, ha="center")
+
+ax.set(xlabel="Temperature [°C]", ylabel="Concentration [g/kg]",
+       title="Solubility diagram with metastable zone")
+ax.legend(fontsize=7, loc="upper left")
+
+plt.tight_layout()
+plt.show()
