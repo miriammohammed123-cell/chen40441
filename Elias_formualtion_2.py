@@ -100,6 +100,10 @@ SS_tot = np.sum((G - np.mean(G))**2)             # total variation in data
 R2 = 1 - SS_res / SS_tot
 print(f"R² = {R2:.5f}")
 
+
+
+
+#=========nuc rate fitting============
 x = []   # 1 / ln(S)^2
 y = []   # ln(B)
 
@@ -227,7 +231,7 @@ print("solver finished:", sol.success)
 f_end = sol.y[:N_bin, -1]               # final size distribution
 c_t = sol.y[N_bin]                      # concentration over time
 
-print(sol.y[:N_bin, -1])                                   # all 500 final PSD values [crystals/μm]
+#print(sol.y[:N_bin, -1])                                   # all 500 final PSD values [crystals/μm]
 print(f"final concentration = {sol.y[N_bin, -1]:.4f} g/kg")
 
 # ---------- Checks ----------
@@ -314,8 +318,8 @@ plt.tight_layout()
 plt.savefig(here / "psd_final.png", dpi=200)
 print("saved psd_final.png")
 
-for i in range(N_bin):
-    print(f"L = {L[i]:6.1f} μm    f = {sol.y[i, -1]:.4e} crystals/μm")
+#for i in range(N_bin):
+    #print(f"L = {L[i]:6.1f} μm    f = {sol.y[i, -1]:.4e} crystals/μm")
 print(f"final concentration = {sol.y[N_bin, -1]:.4f} g/kg")
 
 # ---------- Method of moments ----------
