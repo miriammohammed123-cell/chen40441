@@ -19,7 +19,7 @@ kv = np.pi / 4        # shape factor [-] (cylinder)
 
 L_max = 500.0         # max length [μm]
 dL = 1              # bin length [μm]
-t_max = 3600/2         # simulation time [s]
+t_max = 86400        # simulation time [s]
 
 
 # Solubility: c* = a * exp(b*T)
@@ -849,7 +849,7 @@ for num, (name, resize) in fig_files.items():
     fig_i.savefig(here / f"{name}.pdf")              # vector copy: text is sharp at any zoom
     w, h = fig_i.get_size_inches()
     print(f"saved {name}.png/.pdf  ({w:.2f} x {h:.2f} in, {DPI_OUT} dpi)")
-# ============================================================================================
+## ============================================================================================
 # REPLACEMENT BLOCK: paste in place of everything from the line
 #     print(f"\n===== Scenario comparison at t = {t_compare:.0f} s =====")
 # to the end of your script. It also defines the 1 °C/min cooling case, so it works with older copies of the script.
@@ -952,6 +952,7 @@ def run_mom2(c_init, T_func, t_end=t_compare):
 
 # ================= ONE FIGURE, 2 x 2, all panels the same size =================
 fig, axs = plt.subplots(2, 2, figsize=(7, 5))
+fig, axs = plt.subplots(2, 2, figsize=(7, 5))
 axA, axB, axD, axC = axs.ravel()                     # bottom row swapped: sensitivity map = (c), operating paths = (d)
 axA2 = axA.twinx()
 fs, fl = 6, 4                                        # label font size, legend font size
@@ -968,6 +969,8 @@ for k, dL_i in enumerate(bin_lengths):
 axA.plot(t_out, sol_mom.y[4], "k--", lw=0.8, zorder=5, markevery=[80, 170, 260, 350, 440], **dot)
 axA2.plot(t_out, sol_mom.y[1] / sol_mom.y[0], "k--", lw=0.8)
 axA.axhline(c_star, color="grey", lw=0.6, ls=":")
+axA.set_xscale("log")
+axA.set_xlim(1e-3, 1e5)        # curves start at 0.1 s; the blank strip on the left holds the equations
 axA.set_xscale("log")
 axA.set_xlabel("Time [s]", fontsize=fs)
 axA.set_ylabel("Concentration [g/kg]", fontsize=fs, color=blue[-1])
@@ -1118,7 +1121,7 @@ def eq_num(ax, x, y, s):
 # ---------- (a): method of moments (drawn on axA2 so it sits above both sets of curves) ----------
 eq_text(axA2, 0.04, 0.66, "Solid phase (MoM)", head=True)
 eq_text(axA2, 0.04, 0.56, r"$\frac{\mathrm{d}m_0}{\mathrm{d}t}=J$")
-eq_text(axA2, 0.04, 0.42, r"$\frac{\mathrm{d}m_j}{\mathrm{d}t}=jGm_{j-1}\quad\forall\, j\geq1$")
+eq_text(axA2, 0.04, 0.42, r"$\frac{\mathrm{d}m_j}{\mathrm{d}t}=jGm_{j-1}$")
 axA2.plot([0.335, 0.335], [0.37, 0.61], transform=axA2.transAxes, color="k", lw=0.4, zorder=11)   # bracket: one number for the moment equations
 eq_num(axA2, 0.395, 0.49, "(3)")
 
@@ -1136,34 +1139,4 @@ plt.tight_layout()
 plt.savefig(here / "four_panel_figure.png", dpi=600)
 plt.savefig(here / "four_panel_figure.pdf")            # vector copy: text stays sharp at any zoom
 print("saved four_panel_figure.png / .pdf")
-# ===== conditions table: centred between the four panels, nudged right =====
-def add_figure_table(fig, fontsize=3.2, width=0.18, height=0.11, x_shift=0.03):
-    rows = [
-        ["Seed\ndistribution",          "Normal, mean 100 µm,\nσ = 10 µm"],
-        ["Seed mass",                   "1.0 g"],
-        ["Initial\nconcentration, c₀",  "8.0 g/kg solvent"],
-        ["Temperature, T",              "15 °C"],
-    ]
-    ax_t = fig.add_axes([0.5 + x_shift - width / 2, 0.5 - height / 2, width, height])
-    ax_t.axis("off")
-    ax_t.set_zorder(20)
-    tbl = ax_t.table(cellText=rows, colLabels=["Parameter", "Initial Operating Condition"],
-                     colWidths=[0.42, 0.58], cellLoc="left", bbox=[0, 0, 1, 1])
-    tbl.auto_set_font_size(False)
-    tbl.set_fontsize(fontsize)
-    for (r, c), cell in tbl.get_celld().items():
-        cell.set_linewidth(0.25)
-        cell.set_edgecolor("0.4")
-        cell.set_facecolor("#eeeeee" if r == 0 else "white")
-        cell.PAD = 0.04
-        if r == 0:
-            cell.set_text_props(weight="bold")
-    return ax_t
-
-fig_four = plt.figure(8)
-fig_four.subplots_adjust(hspace=0.6)                     # slightly more gap for the taller table
-add_figure_table(fig_four)
-fig_four.text(0.5 + 0.03, 0.5 - 0.105 / 2 - 0.008, "Table 1: Operating conditions", ha="center", va="top", fontsize=3.2)
-fig_four.savefig(here / "four_panel_figure.png", dpi=600)
-fig_four.savefig(here / "four_panel_figure.pdf")
-print("saved four_panel_figure with centred conditions table")
+plt.tight_layout()
