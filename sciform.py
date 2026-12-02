@@ -1123,15 +1123,15 @@ eq_text(axA2, 0.04, 0.66, "Solid phase (MoM)", head=True)
 eq_text(axA2, 0.04, 0.56, r"$\frac{\mathrm{d}m_0}{\mathrm{d}t}=J$")
 eq_text(axA2, 0.04, 0.42, r"$\frac{\mathrm{d}m_j}{\mathrm{d}t}=jGm_{j-1}$")
 axA2.plot([0.335, 0.335], [0.37, 0.61], transform=axA2.transAxes, color="k", lw=0.4, zorder=11)   # bracket: one number for the moment equations
-eq_num(axA2, 0.395, 0.49, "(3)")
+eq_num(axA2, 0.395, 0.49, "(5)")
 
 # ---------- (b): population balance and solute balance ----------
 eq_text(axB, 0.70, 0.58, "Solid phase (PBE)", head=True)
 eq_text(axB, 0.70, 0.47, r"$\frac{\partial f}{\partial t}+\frac{\partial (Gf)}{\partial L}=B-D$")
 eq_text(axB, 0.70, 0.33, "Liquid phase", head=True)
 eq_text(axB, 0.70, 0.22, r"$\frac{\mathrm{d}c}{\mathrm{d}t}=-\rho_c k_v\frac{\mathrm{d}m_3}{\mathrm{d}t}$")
-eq_num(axB, 0.985, 0.47, "(1)")                       # PBE (solid phase)
-eq_num(axB, 0.985, 0.22, "(2)")                       # solute balance (liquid phase)
+eq_num(axB, 0.985, 0.47, "(3)")                       # PBE (solid phase)
+eq_num(axB, 0.985, 0.22, "(4)")                       # solute balance (liquid phase)
 
 for ax_ in (axA, axA2, axB, axC, axD):
     ax_.tick_params(labelsize=5.5)
