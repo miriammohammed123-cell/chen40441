@@ -1,0 +1,759 @@
+
+======================================================================
+PART 1 - FOUR-PANEL FIGURE AND SCRIPT ADD-ONS
+======================================================================
+
+----------------------------------------------------------------------
+PROMPT 1
+this is my code can you reduce the length of my individual graphs by 1/3 give me a new code to add / increase resolution of the labels on graphs without chang size
+
+ANSWER
+Add-on pasted at the end of the script. It re-opens each figure, shrinks it to 2/3 width and height, and saves at 600 dpi plus a vector PDF.
+
+W_SCALE = 2/3       # width of individual graphs (1 = unchanged)
+H_SCALE = 2/3       # height of individual graphs (1 = unchanged)
+DPI_OUT = 600       # output resolution: sharper labels, physical size unchanged
+
+# figure number (order of creation in the script) -> (file name, resize?)
+fig_files = {
+    1: ("seeds",             True),
+    2: ("psd_final",         True),
+    3: ("moments_check",     True),
+    4: ("mom_vs_pbe",        True),
+    5: ("temperature_study", True),
+    6: ("psd_times",         True),
+    8: ("four_panel_figure", False),    # stays 7 x 5 in (brief maximum)
+}
+
+for num, (name, resize) in fig_files.items():
+    fig_i = plt.figure(num)                          # re-open the existing figure
+    if resize:
+        w, h = fig_i.get_size_inches()
+        fig_i.set_size_inches(w * W_SCALE, h * H_SCALE, forward=True)
+        fig_i.tight_layout()
+    fig_i.savefig(here / f"{name}.png", dpi=DPI_OUT)
+    fig_i.savefig(here / f"{name}.pdf")              # vector copy: text is sharp at any zoom
+    w, h = fig_i.get_size_inches()
+    print(f"saved {name}.png/.pdf  ({w:.2f} x {h:.2f} in, {DPI_OUT} dpi)")
+
+
+----------------------------------------------------------------------
+PROMPT 2
+can you add this code exactly as it is to my other two plots the PBE methods and Size distrubtions removing the old scnario size and operating paths graphs from the four plot graph dont cahne the code written for the those graph just add them to the same plot make sure the size of the plots are alos the same
+
+ANSWER
+One 2 x 2 figure (7 x 5 in): (a) PBE vs method of moments and (b) size distribution vs time kept unchanged, with the two new plots added as the bottom row. Line widths, marker sizes, legends and titles of the new plots were scaled down to match the panel size. See the "FIT" section of the APPENDIX.
+
+
+----------------------------------------------------------------------
+PROMPT 3
+can you swap the positions of c and d
+
+ANSWER
+Swap the order the four axes are unpacked, then swap the titles:
+
+axA, axB, axD, axC = axs.ravel()      # bottom row swapped: sensitivity map = (c), operating paths = (d)
+
+axC.set_title("(d) Operating paths and metastable zone", fontsize=7)
+axD.set_title("(c) Mean crystal length vs c0 and T", fontsize=7)
+
+
+----------------------------------------------------------------------
+PROMPT 4
+add these equations onto the graph neatly
+(image of the three equations)
+
+ANSWER
+Small text equations added with matplotlib mathtext on panels (a) and (b). See the EQUATIONS section of the APPENDIX.
+
+
+----------------------------------------------------------------------
+PROMPT 5
+no i dont want hte purple backgorund i want them to be small and clear and then with the text being small
+
+ANSWER
+Replaced the coloured boxes with small plain text on a thin white backing, font sizes 5 pt (equations) and 4.5 pt (headings):
+
+eq_fs, eq_head_fs = 5, 4.5
+
+def eq_text(ax, x, y, s, head=False):
+    ax.text(x, y, s, transform=ax.transAxes, fontsize=eq_head_fs if head else eq_fs, ha="left", va="center",
+            zorder=11, fontweight="bold" if head else "normal",
+            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
+
+
+----------------------------------------------------------------------
+PROMPT 6
+wrong metastable plot use the one using 1 degree cooling per minute delete the other metastable graph also add equation numvers next to the equations 1 for the solid one for the liquid one for the method of moments
+
+ANSWER
+Defined a 1 C/min linear cooling policy and used it as the cooling case, and added equation numbers (1) PBE, (2) liquid balance, (3) method of moments:
+
+cool_T_start = 34.0     # starting temperature [C]
+cool_rate = 1.0         # cooling rate [C/min]
+
+def T_linear(T_start, T_end, rate_C_per_min):
+    """Linear cooling policy: T falls from T_start at rate_C_per_min, then holds at T_end [C]."""
+    return lambda t, c: max(T_start - rate_C_per_min * t / 60, T_end)
+
+Equation-number helper:
+
+def eq_num(ax, x, y, s):
+    ax.text(x, y, s, transform=ax.transAxes, fontsize=eq_fs, ha="right", va="center", zorder=11,
+            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
+
+
+----------------------------------------------------------------------
+PROMPT 7
+@... its in this do the last commant again looking at this code
+(script attached)
+
+ANSWER
+Re-did the four-panel figure against the attached script (the version with the 1 C/min cooling case, CASE_COLOURS and T_linear).
+
+
+----------------------------------------------------------------------
+PROMPT 8
+nooo i want you to look at the code i just sent you take the meta stable graph and the other one for mean lenght co and t and give me somethign i can replace and add to my code to make the 4 plots with the equation stuff i sked for earlier
+
+ANSWER
+A single replacement block (paste in place of everything from the line
+print(f"\n===== Scenario comparison at t = {t_compare:.0f} s =====")
+to the end of the script). It is the full file in the APPENDIX.
+
+
+----------------------------------------------------------------------
+PROMPT 9
+still not the right graph this graph
+(sensitivity code attached)
+
+then:
+what about is this part in this code the same
+
+then (two screenshots):
+it plots this i want it to plot
+
+ANSWER
+The sensitivity code was identical to panel (c) in the block. The wrong graph appeared because the running script still had the old scenario list (Constant S case). The block now redefines CASE_COLOURS, T_linear and the scenarios list itself, so it works on older copies of the script too. See the first part of the APPENDIX.
+
+
+======================================================================
+PART 2 - OPERATING CONDITIONS TABLE ON THE FIGURE
+======================================================================
+
+----------------------------------------------------------------------
+PROMPT 10
+using / can you write me a little table of operating conditions a for the initial seed intial conc initial temp and anything extra you think is imporant not to big
+
+ANSWER
+Parameter                    Value
+Seed distribution            Normal, mean 100 um, sigma = 10 um
+Seed mass                    1.0 g (about 1.1 x 10^6 crystals)
+Initial concentration, c0    8.0 g/kg solvent
+Temperature, T               15 C, isothermal
+Solubility, c*(15 C)         5.77 g/kg, from c* = 3.37 exp(0.0359 T)
+Initial supersaturation, S0  1.39
+Solvent mass                 1 kg (assumed basis)
+Crystal density, rho_c       1.11e-12 g/um^3
+Shape factor, kv             pi/4 (cylinder)
+Size grid                    500 bins of 1 um, 0-500 um
+Batch time                   1800 s (30 min)
+Solver tolerances            LSODA, rtol 1e-6, atol 1e-8
+
+
+----------------------------------------------------------------------
+PROMPT 11
+(table of seed distribution, seed mass, initial concentration, temperature pasted) make me a code and put this on the plot
+
+ANSWER
+Helper that draws the table on an axes (first version, put on the seed plot):
+
+def add_conditions_table(ax, loc="upper right", fontsize=5, col_widths=(0.24, 0.30)):
+    rows = [
+        ["Seed distribution",        "Normal, mean 100 um, sigma = 10 um"],
+        ["Seed mass",                "1.0 g (approx 1.1 x 10^6 crystals)"],
+        ["Initial concentration, c0", "8.0 g/kg solvent"],
+        ["Temperature, T",           "15 C"],
+    ]
+    tbl = ax.table(cellText=rows, colLabels=["Parameter", "Value"],
+                   colWidths=list(col_widths), cellLoc="left", loc=loc)
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(fontsize)
+    for (r, c), cell in tbl.get_celld().items():
+        cell.set_linewidth(0.4)
+        cell.set_edgecolor("0.4")
+        cell.set_facecolor("#eeeeee" if r == 0 else "white")
+        if r == 0:
+            cell.set_text_props(weight="bold")
+    return tbl
+
+fig_seed = plt.figure(1)
+add_conditions_table(fig_seed.axes[0])
+
+
+----------------------------------------------------------------------
+PROMPT 12
+its not on my graph
+
+ANSWER
+The seeds figure had already been saved before the table was added, so the table never reached the file. Fix: re-save after adding it.
+
+fig_seed = plt.figure(1)
+add_conditions_table(fig_seed.axes[0])
+fig_seed.savefig(here / "seeds.png", dpi=600)
+fig_seed.savefig(here / "seeds.pdf")
+
+
+----------------------------------------------------------------------
+PROMPT 13
+(screenshot of table on panel a) make it a little smaller and in the middle
+
+ANSWER
+Table given an exact position and size with bbox, centred on the axes, font 3.5 pt:
+
+def add_conditions_table(ax, fontsize=3.5, width=0.62, height=0.2):
+    ...
+    x0, y0 = 0.5 - width / 2, 0.5 - height / 2          # centred in the axes
+    tbl = ax.table(cellText=rows, colLabels=["Parameter", "Value"], colWidths=[...], cellLoc="left", bbox=[x0, y0, width, height])
+
+
+----------------------------------------------------------------------
+PROMPT 14
+no middle of all 4 plots likethere
+
+ANSWER
+Table placed on its own small axes in the centre of the whole figure:
+
+def add_figure_table(fig, fontsize=3.5, width=0.30, height=0.075):
+    ...
+    ax_t = fig.add_axes([0.5 - width / 2, 0.5 - height / 2, width, height])
+    ax_t.axis("off")
+    ax_t.set_zorder(20)                                   # sits on top of the panels
+    tbl = ax_t.table(cellText=rows, colLabels=["Parameter", "Value"],
+                     colWidths=[0.42, 0.58], cellLoc="left", bbox=[0, 0, 1, 1])
+    ...
+
+
+----------------------------------------------------------------------
+PROMPT 15
+cuts into text ake it smaller
+
+ANSWER
+Font 2.5 pt, width 0.20, height 0.05, plus more space between the panel rows:
+
+def add_figure_table(fig, fontsize=2.5, width=0.20, height=0.05):
+    ...
+fig_four.subplots_adjust(hspace=0.55)
+
+
+----------------------------------------------------------------------
+PROMPT 16
+same spot decrease width and increase length
+
+ANSWER
+Narrower and taller (width 0.14, height 0.085) with long entries wrapped onto two lines:
+
+rows = [
+    ["Seed\ndistribution",          "Normal, mean 100 um,\nsigma = 10 um"],
+    ["Seed mass",                   "1.0 g\n(approx 1.1 x 10^6 crystals)"],
+    ["Initial\nconcentration, c0",  "8.0 g/kg solvent"],
+    ["Temperature, T",              "15 C"],
+]
+
+
+----------------------------------------------------------------------
+PROMPT 17
+ove it a little to the right and make the length a bit bigger as well as the font size
+
+ANSWER
+def add_figure_table(fig, fontsize=3.2, width=0.16, height=0.105, x_shift=0.03):
+    ...
+    ax_t = fig.add_axes([0.5 + x_shift - width / 2, 0.5 - height / 2, width, height])
+    ...
+fig_four.subplots_adjust(hspace=0.6)
+
+x_shift moves it right, height makes it taller, fontsize sets the text size.
+
+
+----------------------------------------------------------------------
+PROMPT 18
+can you add something taht says table 1 at the bottom just the line tha tdoes that
+
+ANSWER
+fig_four.text(0.5 + 0.03, 0.5 - 0.105 / 2 - 0.008, "Table 1: Operating conditions", ha="center", va="top", fontsize=3.2)
+
+
+----------------------------------------------------------------------
+PROMPT 19
+why when i add your code for the table does it change the grapjs on my four plot
+
+ANSWER (code-related part)
+Two causes: (1) my code called plt.figure(8), which is the old four-panel figure, not the final one (figure 9); (2) the line fig_four.subplots_adjust(hspace=0.6) moves the panels. Fix: use the current figure with plt.gcf(), and delete the subplots_adjust line to keep the panels exactly as they were.
+
+
+----------------------------------------------------------------------
+PROMPT 20
+@(script attached)
+
+ANSWER
+Final version, pasted between plt.tight_layout() and the last plt.savefig lines at the very end of the script:
+
+plt.tight_layout()
+
+def add_figure_table(fig, fontsize=3.2, width=0.16, height=0.105, x_shift=0.03):
+    rows = [
+        ["Seed\ndistribution",          "Normal, mean 100 um,\nsigma = 10 um"],
+        ["Seed mass",                   "1.0 g\n(approx 1.1 x 10^6 crystals)"],
+        ["Initial\nconcentration, c0",  "8.0 g/kg solvent"],
+        ["Temperature, T",              "15 C"],
+    ]
+    ax_t = fig.add_axes([0.5 + x_shift - width / 2, 0.5 - height / 2, width, height])
+    ax_t.axis("off")
+    ax_t.set_zorder(20)
+    tbl = ax_t.table(cellText=rows, colLabels=["Parameter", "Value"],
+                     colWidths=[0.42, 0.58], cellLoc="left", bbox=[0, 0, 1, 1])
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(fontsize)
+    for (r, c), cell in tbl.get_celld().items():
+        cell.set_linewidth(0.25)
+        cell.set_edgecolor("0.4")
+        cell.set_facecolor("#eeeeee" if r == 0 else "white")
+        cell.PAD = 0.04
+        if r == 0:
+            cell.set_text_props(weight="bold")
+    return ax_t
+
+fig_now = plt.gcf()                                    # the figure just drawn (figure 9)
+fig_now.subplots_adjust(hspace=0.6)                    # delete this line to keep the panels exactly as they were
+add_figure_table(fig_now)
+fig_now.text(0.5 + 0.03, 0.5 - 0.105 / 2 - 0.008, "Table 1: Operating conditions",
+             ha="center", va="top", fontsize=3.2)
+
+plt.savefig(here / "four_panel_figure.png", dpi=600)
+plt.savefig(here / "four_panel_figure.pdf")
+print("saved four_panel_figure.png / .pdf")
+
+
+======================================================================
+PART 3 - RUNNING TO 24 H AND PANEL (a) FIXES
+======================================================================
+
+----------------------------------------------------------------------
+PROMPT 21
+what lime and where on my code do i change to get it to plot me the final time at 86400 s and then have the green marker on the other plot
+
+ANSWER
+Line 22:   t_max = 86400
+
+Line 969 (green markers on the mean-length curve as well):
+axA2.plot(t_out, sol_mom.y[1] / sol_mom.y[0], "k--", lw=0.8, zorder=5, markevery=[80, 170, 260, 350, 440], **dot)
+
+Line 560 (keeps the nucleation band at 30 min):
+t_batch = 1800
+
+The 0.1 um bin case now takes longer to run. Marker indices are positions in the log-spaced t_out, so if the dots bunch up use markevery=[60, 130, 200, 270, 340] on both lines.
+
+
+----------------------------------------------------------------------
+PROMPT 22
+new code it still doesnt work the new time isnt ther e
+
+ANSWER
+Line 22 said t_max = 84600 instead of 86400. The t_show filter (s <= t_out[-1] * 1.001) drops 86400 s when the run ends at 84600 s. Change to t_max = 86400.
+
+
+----------------------------------------------------------------------
+PROMPT 23
+nucleation is fine why does that affectmy this plot
+
+ANSWER
+It does not. t_batch (line 560) only changes the nucleation band in the operating-paths panel. Panel (b) depends on t_max alone; re-run the whole script and open the new four_panel_figure.png.
+
+
+----------------------------------------------------------------------
+PROMPT 24
+what do i change
+
+ANSWER
+t_max = 86400    (line 22), then re-run the whole script.
+
+
+----------------------------------------------------------------------
+PROMPT 25
+i did
+
+ANSWER
+Diagnostic line added above fig, axs = plt.subplots(2, 2, figsize=(7, 5)):
+
+print("t_max =", t_max, "| last output time =", t_out[-1], "| times shown:", t_show)
+
+If it shows 86400 in the list the script is right and the image is stale; if not, a different copy of the script is being run, or the script stops with an error before saving.
+
+
+----------------------------------------------------------------------
+PROMPT 26
+can you tell e what to change and where to move the equation out of the way still on the graph but how it was befor
+(screenshot of panel (a) after running to 24 h)
+
+ANSWER
+Extending the run to 86400 s moved the transition left on the log axis, so the equations overlapped the curves. One line, after axA.set_xscale("log") at line 971:
+
+axA.set_xscale("log")
+axA.set_xlim(1e-3, 1e5)        # curves start at 0.1 s; the blank strip on the left holds the equations
+
+Use 1e-4 for more room, 1e-2 for less.
+
+
+----------------------------------------------------------------------
+PROMPT 27
+what do i need to do to remove the upside Aj>1 in my MOM thing in the graph
+
+ANSWER
+Line 1121, delete the \quad\forall\, j\geq1 part:
+
+eq_text(axA2, 0.04, 0.42, r"$\frac{\mathrm{d}m_j}{\mathrm{d}t}=jGm_{j-1}$")
+
+Optional: pull the bracket and number closer (lines 1122 and 1123):
+axA2.plot([0.27, 0.27], [0.37, 0.61], transform=axA2.transAxes, color="k", lw=0.4, zorder=11)
+eq_num(axA2, 0.33, 0.49, "(3)")
+
+
+----------------------------------------------------------------------
+PROMPT 28
+tell emw hat to cahnge to change the equation to go 3,4 5 same order as 1,2,3
+
+ANSWER
+Give each moment equation its own number. Delete the bracket line (1122) and the single "(3)" (1123) and use:
+
+eq_num(axA2, 0.33, 0.56, "(3)")      # dm0/dt = J
+eq_num(axA2, 0.33, 0.42, "(4)")      # dmj/dt = j G m(j-1)
+
+To make the numbers read left to right instead, set panel (a) to "(1)" and "(2)" and panel (b) to "(3)" (PBE, line 1130) and "(4)" (solute balance, line 1131).
+
+
+======================================================================
+PART 4 - GIT
+======================================================================
+
+----------------------------------------------------------------------
+PROMPT 29
+code to commit my wrok
+
+ANSWER
+git add sciform.py four_panel_figure.png four_panel_figure.pdf
+git commit -m "Add operating conditions table to four-panel figure"
+git push
+
+If the folder is not a repo yet:
+git init
+git branch -M main
+git remote add origin <your-repo-url>
+git push -u origin main
+
+
+----------------------------------------------------------------------
+PROMPT 30
+(screenshot: git add run in terminal, blank prompt after) this happens
+
+ANSWER
+Nothing is wrong: git add prints nothing when it works. Next:
+git commit -m "Add operating conditions table to four-panel figure"
+git push
+
+
+----------------------------------------------------------------------
+PROMPT 31
+tell me how to commit my code
+
+ANSWER
+git add sciform.py
+git commit -m "Run to 24 h, add conditions table, tidy panel (a) equations"
+git push
+
+git status shows what is changed. To include the figures:
+git add sciform.py four_panel_figure.png four_panel_figure.pdf
+If push says there is no upstream branch: git push -u origin main
+
+
+======================================================================
+APPENDIX - FULL FIGURE BLOCK (latest version I wrote)
+Paste in place of everything from the line
+    print(f"\n===== Scenario comparison at t = {t_compare:.0f} s =====")
+to the end of the script.
+======================================================================
+
+# ---------- 1 C/min cooling case, colours and scenario list ----------
+cool_T_start = 34.0     # starting temperature [C]
+cool_rate = 1.0         # cooling rate [C/min]; T is then held at T_c_study once reached
+
+CASE_COLOURS = {"Base": "#e53935",      # red
+                "Low T": "#67000d",     # dark maroon
+                "High T": "#e0b000",    # mustard yellow
+                "High c0": "#7b1fa2",   # purple
+                "Low c0": "#00897b",    # teal
+                "Cooling": "#1f77b4"}   # blue
+
+def T_linear(T_start, T_end, rate_C_per_min):
+    """Linear cooling policy: T falls from T_start at rate_C_per_min, then holds at T_end [C]."""
+    return lambda t, c: max(T_start - rate_C_per_min * t / 60, T_end)
+
+print(f"\nCooling case: c0 = {c_high:g} g/kg, linear cooling {cool_T_start:g} -> {T_c_study:g} C at {cool_rate:g} C/min")
+
+scenarios = [
+    (f"Base case: T = {T:g} C, c0 = {c0:g} g/kg",                                 c0,         T_constant(T),                                  CASE_COLOURS["Base"]),
+    (f"Low T case: T = {T_low:g} C, c0 = {c_T_study:g} g/kg",                    c_T_study,  T_constant(T_low),                              CASE_COLOURS["Low T"]),
+    (f"High T case: T = {T_high:g} C, c0 = {c_T_study:g} g/kg",                  c_T_study,  T_constant(T_high),                             CASE_COLOURS["High T"]),
+    (f"High c0 case: T = {T_c_study:g} C, c0 = {c_high:g} g/kg",                 c_high,     T_constant(T_c_study),                          CASE_COLOURS["High c0"]),
+    (f"Low c0 case: T = {T_c_study:g} C, c0 = {c_low:g} g/kg",                   c_low,      T_constant(T_c_study),                          CASE_COLOURS["Low c0"]),
+    (f"Cooling case: T = {cool_T_start:g} -> {T_c_study:g} C at {cool_rate:g} C/min, c0 = {c_high:g} g/kg",
+                                                                                  c_high,     T_linear(cool_T_start, T_c_study, cool_rate),   CASE_COLOURS["Cooling"]),
+]
+
+print(f"\n===== Scenario comparison at t = {t_compare:.0f} s =====")
+scen_results = []
+for lab, c_init, T_func, col in scenarios:
+    S_start = c_init / solubility(T_func(0.0, c_init))          # check the starting point
+    if S_start <= 1:
+        print(f"WARNING [{lab}]: S0 = {S_start:.2f} <= 1, undersaturated (no crystallisation, dissolution not modelled)")
+    if S_start > S.max():
+        print(f"WARNING [{lab}]: S0 = {S_start:.2f} is above the kinetic data range (S <= {S.max():.2f}), kinetics extrapolated")
+
+    res = simulate(c_init, T_func, t_end=t_compare)
+    summarise(res, lab)
+    scen_results.append((lab, res, col))
+
+# ---------- key values for each case at t_compare ----------
+print(f"\n===== Key values at t = {t_compare:.0f} s =====")
+print(f"{'Case':58s} {'S0':>5s} {'Yield':>8s} {'Productivity':>14s} {'Fines':>10s} {'Mean L':>8s}")
+print(f"{'':58s} {'[-]':>5s} {'[%]':>8s} {'[g/(kg*h)]':>14s} {'[% no.]':>10s} {'[um]':>8s}")
+for lab, res, col in scen_results:
+    c_end = res["c"][-1]
+    c_star_end = solubility(res["T"][-1])                             # solubility at the final temperature
+    yield_pct = 100 * (res["c"][0] - c_end) / (res["c"][0] - c_star_end)   # % of crystallisable solute
+    productivity = (res["mass"][-1] - res["mass"][0]) / (t_compare / 3600)  # crystal mass gained per hour
+    fines_pct = 100 * max(res["N_nuc"][-1], 0) / res["mom"][0][-1]   # nuclei as % of all crystals
+    print(f"{lab:58s} {res['S'][0]:5.2f} {yield_pct:8.1f} {productivity:14.2f} {fines_pct:10.3f} {res['mean_L'][-1]:8.1f}")
+print("Yield = % of the crystallisable solute (c0 - c* at the final T) crystallised by t_compare")
+print("Productivity = crystal mass gained per kg solvent per hour over t_compare")
+print("Fines = nuclei as % of the total crystal number in the final product")
+
+# ---------- settings and helper for the sensitivity map ----------
+from scipy.optimize import brentq
+from matplotlib.lines import Line2D
+
+sens_T_lines = [5, 15, 25, 35]            # isothermal temperatures shown [C]
+sens_c_grid = np.linspace(2, 30, 225)     # initial concentrations [g/kg]
+sens_fines_lim = 1.0                      # design limit: fines as % of crystal number in the final product
+sens_T_locus = np.linspace(0, 35, 36)     # temperatures used to trace the design-limit line [C]
+
+ms_seed0 = [np.sum(n0 * L**j * dL) for j in range(4)]          # seed moments m0..m3
+L_seed_mean = ms_seed0[1] / ms_seed0[0]                        # mean seed length [um]
+
+def run_mom2(c_init, T_func, t_end=t_compare):
+    """Two-population method of moments with temperature policy T_func(t, c).
+       Returns: mean seed-grown length [um], mean length of all crystals [um], fines [% of number]."""
+    def rhs(t, y):
+        ms, mn, c = y[0:4], y[4:8], y[8]
+        S_now = c / solubility(T_func(t, c))
+        G_now = growth_scalar(S_now)
+        J_now = nucleation_scalar(S_now) * m_solvent
+        dms = np.zeros(4); dmn = np.zeros(4)
+        dmn[0] = J_now                                         # nuclei only appear in the nuclei population
+        for k in range(1, 4):
+            dms[k] = k * G_now * ms[k-1]
+            dmn[k] = k * G_now * mn[k-1]
+        dcdt = -rho_c * kv * (dms[3] + dmn[3]) / m_solvent
+        return np.concatenate([dms, dmn, [dcdt]])
+    sol_m = solve_ivp(rhs, (0, t_end), np.concatenate([ms_seed0, np.zeros(4), [c_init]]),
+                      method="LSODA", rtol=1e-8, atol=1e-12, max_step=10.0)
+    y = sol_m.y[:, -1]
+    m0_all = y[0] + y[4]
+    return y[1] / y[0], (y[1] + y[5]) / m0_all, 100 * y[4] / m0_all
+
+# ================= ONE FIGURE, 2 x 2, all panels the same size =================
+fig, axs = plt.subplots(2, 2, figsize=(7, 5))
+axA, axB, axD, axC = axs.ravel()                     # bottom row swapped: sensitivity map = (c), operating paths = (d)
+axA2 = axA.twinx()
+fs, fl = 6, 4                                        # label font size, legend font size
+
+# ---------- (a) PBE (ombre = bin length) vs method of moments ----------
+n = len(bin_lengths)
+blue, red = plt.cm.Blues(np.linspace(0.35, 0.95, n)), plt.cm.Reds(np.linspace(0.35, 0.95, n))
+lw = np.linspace(1.5, 0.6, n)
+dot = dict(marker="o", markersize=3.5, markerfacecolor="#00e000", markeredgecolor="k", markeredgewidth=0.5)
+for k, dL_i in enumerate(bin_lengths):
+    m = results[dL_i][1]
+    axA.plot(t_out, results[dL_i][2], color=blue[k], lw=lw[k])
+    axA2.plot(t_out, m[1] / m[0], color=red[k], lw=lw[k])
+axA.plot(t_out, sol_mom.y[4], "k--", lw=0.8, zorder=5, markevery=[80, 170, 260, 350, 440], **dot)
+axA2.plot(t_out, sol_mom.y[1] / sol_mom.y[0], "k--", lw=0.8, zorder=5, markevery=[80, 170, 260, 350, 440], **dot)
+axA.axhline(c_star, color="grey", lw=0.6, ls=":")
+axA.set_xscale("log")
+axA.set_xlim(1e-3, 1e5)
+axA.set_xlabel("Time [s]", fontsize=fs)
+axA.set_ylabel("Concentration [g/kg]", fontsize=fs, color=blue[-1])
+axA2.set_ylabel("Mean length, m1/m0 [um]", fontsize=fs, color=red[-1])
+axA.tick_params(axis="y", colors=blue[-1]); axA2.tick_params(axis="y", colors=red[-1])
+bl = f"{bin_lengths[0]:g}->{bin_lengths[-1]:g} um bins"
+axA.legend([Line2D([0], [0], color=blue[0], lw=1.2), Line2D([0], [0], color=red[0], lw=1.2),
+            Line2D([0], [0], color="k", ls="--", lw=0.8, **dot)],
+           [f"Liquid, PBE {bl}", f"Solid, PBE {bl}", "Method of moments"],
+           fontsize=fl, loc="center right", handlelength=1.5, borderpad=0.3, labelspacing=0.25)
+axA.set_title("(a) PBE vs method of moments", fontsize=7)
+
+# ---------- (b) size distribution at different times (PBE) ----------
+def tlabel(s):
+    return f"{s:g} s" if s < 60 else (f"{s/60:g} min" if s < 3600 else f"{s/3600:g} h")
+t_show = [s for s in [10, 60, 300, 600, 1800, 3600, 86400] if s <= t_out[-1] * 1.001]   # only times the run reaches
+cols = plt.cm.Blues(np.linspace(0.3, 0.95, len(t_show)))
+axB.plot(L, n0, "k--", lw=0.8, label="Seed (t = 0)")
+for k, ts in enumerate(t_show):
+    axB.plot(L, sol.y[:N_bin, np.argmin(np.abs(t_out - ts))], color=cols[k], lw=1.0, label=f"t = {tlabel(ts)}")
+axB.set(xlim=(0, 300), ylim=(0, None))
+axB.set_xlabel("Crystal length, L [um]", fontsize=fs)
+axB.set_ylabel("Number density [# / um]", fontsize=fs)
+axB.legend(fontsize=fl, loc="upper right", handlelength=1.5, borderpad=0.3, labelspacing=0.25)
+axB.grid(alpha=0.3)
+axB.set_title("(b) Size distribution vs time", fontsize=7)
+
+# ---------- (d) operating paths on the solubility curve and metastable zone ----------
+ax = axC
+T_axis_max = 35.0                                          # [C] upper limit of the temperature axis
+plot_msz(ax, [(res["T"], res["c"], lab, col) for lab, res, col in scen_results], T_lo=0, T_hi=T_axis_max, headroom=1.3)
+ax.set_title("Operating paths relative to the solubility curve and metastable zone", fontsize=10)
+
+# ---------- (c) sensitivity: mean crystal length vs c0 and T ----------
+print("\n===== Sensitivity map (this takes ~1 min) =====")
+T_cols = plt.cm.Blues(np.linspace(0.95, 0.4, len(sens_T_lines)))   # cold = dark blue, warm = light blue
+
+ax = axD
+lim_c, lim_L = [], []
+for Tv, col in zip(sens_T_lines, T_cols):
+    cc = sens_c_grid[sens_c_grid / solubility(Tv) > 1.0]
+    out = np.array([run_mom2(c, T_constant(Tv)) for c in cc])
+    L_sd, L_all, fines = out[:, 0], out[:, 1], out[:, 2]
+    ax.plot(cc, L_sd, "-", color=col, lw=2.0)                      # seed-grown crystals only
+    ax.plot(cc, L_all, "--", color=col, lw=1.4)                    # all crystals
+    idx = np.where(np.diff((fines > sens_fines_lim).astype(int)) == 1)[0]
+    if len(idx):                                                   # where this temperature reaches the limit
+        j = idx[0]
+        cx = np.interp(sens_fines_lim, [fines[j], fines[j+1]], [cc[j], cc[j+1]])
+        lim_c.append(cx); lim_L.append(np.interp(cx, cc, L_sd))
+
+# design-limit line: c0 where fines reach the limit, traced continuously over 0-35 C
+loc_c, loc_L = [], []
+for Tv in sens_T_locus:
+    excess = lambda c: run_mom2(c, T_constant(Tv))[2] - sens_fines_lim
+    c_lo, c_hi = 1.2 * solubility(Tv), 40.0
+    if excess(c_lo) < 0 < excess(c_hi):
+        c_lim = brentq(excess, c_lo, c_hi, xtol=1e-3)
+        loc_c.append(c_lim); loc_L.append(run_mom2(c_lim, T_constant(Tv))[0])
+lim_colour = "#3b5323"                                              # dark olive green
+ax.plot(loc_c, loc_L, "-.", color=lim_colour, lw=2.0, zorder=6)
+ax.plot(lim_c, lim_L, "D", color=lim_colour, ms=6, mec="k", mew=0.6, zorder=6)
+
+# isothermal operating cases (mean of all crystals = actual product), coloured as in the scenario figure
+case_list = [("Base", T, c0), ("Low T", T_low, c_T_study), ("High T", T_high, c_T_study),
+             ("High c0", T_c_study, c_high), ("Low c0", T_c_study, c_low)]
+for lab, Tp, cp in case_list:
+    if cp / solubility(Tp) <= 1:
+        continue                                                   # undersaturated: nothing to plot
+    Ls, La, fn = run_mom2(cp, T_constant(Tp))
+    print(f"{lab:8s} T = {Tp:5.1f} C  c0 = {cp:5.1f} g/kg  seed-grown = {Ls:6.1f} um  "
+          f"all crystals = {La:6.1f} um  fines = {fn:5.2f} % (number)")
+    ax.plot(cp, La, "o", color=CASE_COLOURS[lab], mec="k", mew=0.6, ms=7, zorder=7)
+    off = (5, -13) if lab == "High c0" else (6, -11)
+    ax.annotate(f"{lab} ({Tp:g} C)", (cp, La), xytext=off, textcoords="offset points", fontsize=7, zorder=7,
+                color=CASE_COLOURS[lab], fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
+
+ax.axhline(L_seed_mean, color="grey", lw=0.8, ls=":")              # mean seed length
+ax.set(xlabel="Initial concentration, c0 [g/kg]", ylabel=f"Mean crystal length at {t_compare:.0f} s [um]",
+       xlim=(sens_c_grid[0], sens_c_grid[-1]), ylim=(L_seed_mean - 5, 300))
+ax.grid(alpha=0.3)
+
+h = [Line2D([0], [0], color=c, lw=2.2) for c in T_cols]
+l = [f"T = {Tv} C" for Tv in sens_T_lines]
+h += [Line2D([0], [0], color="k", lw=2.0), Line2D([0], [0], color="k", lw=1.4, ls="--"),
+      Line2D([0], [0], color=lim_colour, lw=2.0, ls="-.", marker="D", mec="k", mew=0.6, ms=5),
+      Line2D([0], [0], marker="o", color=CASE_COLOURS["Base"], mec="k", mew=0.6, ls="", ms=6)]
+l += ["Seed-grown crystals only", "All crystals",
+      f"Design limit: fines = {sens_fines_lim:g}% of crystals\nin final product (by number)", "Isothermal cases (as Fig. d)"]
+ax.legend(h, l, fontsize=6.8, loc="upper left", ncol=2, framealpha=0.95, columnspacing=1.0,
+          handlelength=1.8, labelspacing=0.35)
+ax.set_title(f"Effect of initial concentration and temperature on mean crystal length\n"
+             f"(isothermal, t = {t_compare:.0f} s, {m_seed:g} g seeds)", fontsize=10)
+
+# ================= FIT (c) AND (d) TO THE SAME PANEL SIZE AS (a) AND (b) =================
+# ---------- (d) operating paths (axC) ----------
+for ln in axC.lines:
+    ln.set_linewidth(1.2 if ln.get_linestyle() == "-" and ln.get_color() == "k" else 1.0)
+    ln.set_markersize(3.5)
+for ann in axC.texts:
+    ann.set_fontsize(5)
+    if hasattr(ann, "arrow_patch") and ann.arrow_patch is not None:
+        ann.arrow_patch.set_linewidth(0.8)
+        ann.arrow_patch.set_mutation_scale(5)
+axC.set_ylim(0, axC.get_ylim()[1] * 1.9 / 1.3)        # extra headroom for the legend (headroom 1.3 -> 1.9)
+axC.get_legend().remove()
+h_c, l_c = axC.get_legend_handles_labels()
+l_c[1] = f"Nucleation band (S = {S_lim.min():.2f}-{S_lim.max():.2f})"
+l_c[2] = f"1 % of seeds nucleated (S = {S_lim[2]:.2f})"
+axC.legend(h_c, l_c, fontsize=fl, loc="upper left", handlelength=1.5, borderpad=0.3, labelspacing=0.25)
+axC.set_title("(d) Operating paths and metastable zone", fontsize=7)
+
+# ---------- (c) sensitivity (axD) ----------
+for ln in axD.lines:
+    ln.set_linewidth(ln.get_linewidth() * 0.5)
+    ln.set_markersize(ln.get_markersize() * 0.5)
+for txt in axD.texts:
+    txt.set_fontsize(4.5)
+axD.get_legend().remove()
+axD.legend(h, l, fontsize=fl, loc="upper left", ncol=2, framealpha=0.95, columnspacing=0.8,
+           handlelength=1.8, borderpad=0.3, labelspacing=0.25)
+for lh in axD.get_legend().get_lines():
+    lh.set_linewidth(lh.get_linewidth() * 0.5)
+    lh.set_markersize(lh.get_markersize() * 0.5)
+axD.set_title("(c) Mean crystal length vs c0 and T", fontsize=7)
+
+for ax_ in (axC, axD):
+    ax_.xaxis.label.set_fontsize(fs)
+    ax_.yaxis.label.set_fontsize(fs)
+
+# ================= EQUATIONS ON PANELS (a) AND (b) =================
+eq_fs, eq_head_fs = 5, 4.5                            # equation and heading font sizes
+
+def eq_text(ax, x, y, s, head=False):
+    """Small equation (or heading) at axes coordinates (x, y); the white backing keeps it clear over grid lines."""
+    ax.text(x, y, s, transform=ax.transAxes, fontsize=eq_head_fs if head else eq_fs, ha="left", va="center",
+            zorder=11, fontweight="bold" if head else "normal",
+            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
+
+def eq_num(ax, x, y, s):
+    """Equation number, right-aligned at axes coordinates (x, y)."""
+    ax.text(x, y, s, transform=ax.transAxes, fontsize=eq_fs, ha="right", va="center", zorder=11,
+            bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none", alpha=0.85))
+
+# ---------- (a): method of moments (drawn on axA2 so it sits above both sets of curves) ----------
+eq_text(axA2, 0.04, 0.66, "Solid phase (MoM)", head=True)
+eq_text(axA2, 0.04, 0.56, r"$\frac{\mathrm{d}m_0}{\mathrm{d}t}=J$")
+eq_text(axA2, 0.04, 0.42, r"$\frac{\mathrm{d}m_j}{\mathrm{d}t}=jGm_{j-1}$")
+eq_num(axA2, 0.33, 0.56, "(3)")
+eq_num(axA2, 0.33, 0.42, "(4)")
+
+# ---------- (b): population balance and solute balance ----------
+eq_text(axB, 0.70, 0.58, "Solid phase (PBE)", head=True)
+eq_text(axB, 0.70, 0.47, r"$\frac{\partial f}{\partial t}+\frac{\partial (Gf)}{\partial L}=B-D$")
+eq_text(axB, 0.70, 0.33, "Liquid phase", head=True)
+eq_text(axB, 0.70, 0.22, r"$\frac{\mathrm{d}c}{\mathrm{d}t}=-\rho_c k_v\frac{\mathrm{d}m_3}{\mathrm{d}t}$")
+eq_num(axB, 0.985, 0.47, "(1)")                       # PBE (solid phase)
+eq_num(axB, 0.985, 0.22, "(2)")                       # solute balance (liquid phase)
+
+for ax_ in (axA, axA2, axB, axC, axD):
+    ax_.tick_params(labelsize=5.5)
+plt.tight_layout()
+plt.savefig(here / "four_panel_figure.png", dpi=600)
+plt.savefig(here / "four_panel_figure.pdf")            # vector copy: text stays sharp at any zoom
+print("saved four_panel_figure.png / .pdf")
+
+(Add the conditions-table block from PROMPT 20 between plt.tight_layout() and the savefig lines if you want the table on the figure.)
